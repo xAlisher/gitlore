@@ -215,7 +215,7 @@
 
     const listEl = $('decisionsList');
     if (!items.length) {
-      listEl.innerHTML = '<div class="sub" style="padding:12px 0;">No AI-extracted decisions in this window' + (sel ? ' for this selection.' : '.') + '</div>';
+      listEl.innerHTML = '<div class="sub decisions-empty">No AI-extracted decisions in this window' + (sel ? ' for this selection.' : '.') + '</div>';
       return;
     }
 
@@ -749,7 +749,7 @@
       const dec = th.decision;
       h += `<h3><span class="ai-badge">AI</span> Extracted Decision</h3>`;
       h += `<div class="sub">AI-inferred · may contain errors · verify via source links.</div>`;
-      h += `<p style="margin:6px 0 8px;font-size:12.5px;">${esc(dec.summary)}</p>`;
+      h += `<p class="thread-dec-summary">${esc(dec.summary)}</p>`;
       const fmtPpl = arr => arr.map(x =>
         x.pid != null
           ? `<button type="button" class="linkbtn" data-go="p${x.pid}">${esc(x.name)}</button>`
@@ -761,9 +761,9 @@
         const u = safeUrl(s.url);
         return u ? `<a class="chip" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Source ${idx + 1} (@${esc(s.author)}) ↗</a>` : '';
       }).filter(Boolean).join('');
-      if (srcs) h += `<div class="chips" style="margin-bottom:8px;">${srcs}</div>`;
+      if (srcs) h += `<div class="chips thread-srcs">${srcs}</div>`;
     } else {
-      h += `<div class="sub" style="margin-top:8px;">No formal decision extracted from this thread.</div>`;
+      h += `<div class="sub thread-no-dec">No formal decision extracted from this thread.</div>`;
     }
 
     if (Array.isArray(th.participant_pids) && th.participant_pids.length) {
@@ -943,7 +943,7 @@
                   const su = safeUrl(u);
                   return su ? `<a href="${esc(su)}" target="_blank" rel="noopener noreferrer">PR ${idx + 1} ↗</a>` : '';
                 }).filter(Boolean).join(' · ');
-                const banner = `<div class="sub" style="border-left:2px solid var(--review);padding-left:8px;margin-bottom:8px;">Reviewed ${plural(cnt, 'PR', 'PRs')} by <button class="linkbtn" data-go="p${rv.author}">${esc(aName)}</button>${links ? ' · ' + links : ''}</div>`;
+                const banner = `<div class="sub review-banner">Reviewed ${plural(cnt, 'PR', 'PRs')} by <button class="linkbtn" data-go="p${rv.author}">${esc(aName)}</button>${links ? ' · ' + links : ''}</div>`;
                 openSheet('p' + rv.reviewer, banner);
               },
             });

@@ -63,6 +63,48 @@ body {
   color: var(--muted);
 }
 
+.brand-link {
+  text-decoration: none;
+}
+
+.decisions-empty {
+  padding: 12px 0;
+}
+
+.thread-dec-summary {
+  margin: 6px 0 8px;
+  font-size: 12.5px;
+}
+
+.thread-srcs {
+  margin-bottom: 8px;
+}
+
+.thread-no-dec {
+  margin-top: 8px;
+}
+
+.review-banner {
+  border-left: 2px solid var(--review);
+  padding-left: 8px;
+  margin-bottom: 8px;
+}
+
+.ev-sub {
+  margin-bottom: 10px;
+}
+
+.ev-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+}
+
+.dot.ret {
+  background: var(--review);
+}
+
 .meta-strip {
   display: flex;
   align-items: center;

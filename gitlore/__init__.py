@@ -1,5 +1,5 @@
 """Gitlore self-hosted application package."""
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.1.1"
 SCHEMA_VERSION = "1.0"
 SCHEMA_MAJOR = 1

@@ -420,6 +420,12 @@ body {
 
 .history[hidden] { display: none; }
 
+.history-standalone {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
 .history-head {
   display: flex;
   align-items: baseline;

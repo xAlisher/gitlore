@@ -36,9 +36,9 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 CSP_POLICY = (
     "default-src 'self'; "
-    "script-src 'self' https://cdnjs.cloudflare.com; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-    "font-src 'self' https://fonts.gstatic.com; "
+    "script-src 'self'; "
+    "style-src 'self'; "
+    "font-src 'self'; "
     "img-src 'self' data:; "
     "connect-src 'self'; "
     "object-src 'none'; "

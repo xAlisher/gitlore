@@ -205,11 +205,15 @@ def test_item2_security_response_headers(tmp_path: Path) -> None:
             csp = resp.headers.get("content-security-policy", "")
             assert "frame-ancestors 'none'" in csp
             assert "object-src 'none'" in csp
-            assert "script-src 'self' https://cdnjs.cloudflare.com" in csp
-            # script-src must NOT allow unsafe-inline or unsafe-eval
-            script_part = [p for p in csp.split(";") if p.strip().startswith("script-src")][0]
-            assert "unsafe-inline" not in script_part
-            assert "unsafe-eval" not in script_part
+            assert "script-src 'self'" in csp
+            assert "style-src 'self'" in csp
+            assert "font-src 'self'" in csp
+            # Zero third-party CDNs and zero unsafe-inline / unsafe-eval anywhere in CSP
+            assert "cdnjs" not in csp
+            assert "googleapis" not in csp
+            assert "gstatic" not in csp
+            assert "unsafe-inline" not in csp
+            assert "unsafe-eval" not in csp
             assert resp.headers.get("x-content-type-options") == "nosniff"
             assert resp.headers.get("referrer-policy") == "no-referrer"
             assert resp.headers.get("x-frame-options") == "DENY"
@@ -536,6 +540,7 @@ def test_item5_xss_browser_rendering_all_views(tmp_path: Path) -> None:
     time.sleep(0.8)
 
     errors: list[str] = []
+    external_urls: list[str] = []
 
     def assert_safe(page) -> None:
         assert page.evaluate("() => window.__xss") is None
@@ -556,7 +561,16 @@ def test_item5_xss_browser_rendering_all_views(tmp_path: Path) -> None:
             page = browser.new_page(viewport={"width": 1280, "height": 820})
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            page.on(
+                "request",
+                lambda r: external_urls.append(r.url)
+                if not r.url.startswith(f"http://127.0.0.1:{port}/") and not r.url.startswith("data:")
+                else None,
+            )
 
+            # Also verify Home and Requests pages make zero external requests and zero CSP errors
+            page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
+            page.goto(f"http://127.0.0.1:{port}/requests", wait_until="networkidle")
             page.goto(f"http://127.0.0.1:{port}/r/{req['id']}", wait_until="networkidle")
             page.wait_for_timeout(300)
             assert_safe(page)
@@ -609,6 +623,7 @@ def test_item5_xss_browser_rendering_all_views(tmp_path: Path) -> None:
         thread.join(timeout=3)
 
     assert not errors, f"Console/CSP errors: {errors}"
+    assert not external_urls, f"Unexpected third-party network requests: {external_urls}"
 
 
 # ---------------------------------------------------------------------------

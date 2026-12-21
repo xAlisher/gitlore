@@ -39,7 +39,7 @@ window.GitloreEvolution = (() => {
           </div>
           <div class="dash-card">
             <h3>Code Area Coverage (${dataMode === 'all' ? 'All time to selected month' : `Active ${D.window}-month window`})</h3>
-            <p class="dash-sub" style="margin-bottom:10px;">Distinct contributors touching each area. Click an area to inspect its contributors &amp; commits.</p>
+            <p class="dash-sub ev-sub">Distinct contributors touching each area. Click an area to inspect its contributors &amp; commits.</p>
             <div class="chart-box" id="evCoverageChart"></div>
           </div>
         </div>
@@ -169,9 +169,19 @@ window.GitloreEvolution = (() => {
     const leg = document.createElement('div');
     leg.className = 'chips';
     leg.style.marginTop = '8px';
-    leg.innerHTML = keys.map((k, idx) =>
-      `<button type="button" class="chip" data-ev-area="${k}"><i style="display:inline-block;width:9px;height:9px;background:${colorOf(k, idx)};margin-right:6px;"></i>${esc(labelOf(k))}</button>`
-    ).join('');
+    for (let idx = 0; idx < keys.length; idx++) {
+      const k = keys[idx];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip';
+      btn.dataset.evArea = k;
+      const sw = document.createElement('i');
+      sw.className = 'ev-swatch';
+      sw.style.background = colorOf(k, idx);
+      btn.appendChild(sw);
+      btn.appendChild(document.createTextNode(labelOf(k)));
+      leg.appendChild(btn);
+    }
     leg.addEventListener('click', e => {
       const b = e.target.closest('[data-ev-area]');
       if (b && b.dataset.evArea !== 'rest') openSheet('a' + b.dataset.evArea);
@@ -270,7 +280,7 @@ window.GitloreEvolution = (() => {
     leg.innerHTML = `
       <span><i class="dot n"></i>newcomers</span>
       <span><i class="dot"></i>continuing</span>
-      <span><i class="dot" style="background:var(--review)"></i>returning</span>
+      <span><i class="dot ret"></i>returning</span>
     `;
     box.appendChild(leg);
   }

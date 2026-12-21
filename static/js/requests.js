@@ -104,7 +104,7 @@
       if (r.status === 'running' || r.status === 'queued') {
         const pct = Math.round((r.progress || 0) * 100);
         statusExtra = `<div class="req-status-line running">${esc(r.step || r.status)} · ${pct}%</div>
-          <div class="prog-bar"><div class="prog-fill" style="width:${pct}%"></div></div>`;
+          <div class="prog-bar"><div class="prog-fill" data-pct="${pct}"></div></div>`;
       } else if (r.status === 'waiting') {
         statusExtra = `<div class="req-status-line waiting">Waiting · ${esc(r.error || 'paused')}</div>`;
       } else if (r.status === 'failed') {
@@ -134,6 +134,9 @@
         <div class="req-right">${right}</div>
       </div>`;
     }).join('');
+    for (const bar of wrap.querySelectorAll('.prog-fill[data-pct]')) {
+      bar.style.width = bar.dataset.pct + '%';
+    }
 
     if (active && !pollTimer) {
       pollTimer = setInterval(loadRequests, 1800);
