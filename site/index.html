@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gitlore — Time-Scrubbing Maps of Open-Source History</title>
+<meta name="description" content="Turn any git repository URL into an interactive, time-scrubbing map of who worked with whom, how code areas evolved, PR reviews, and source-linked decisions. Self-hosted, open source, MIT.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top">gitlore<span>://self-hosted</span></a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#live-map">Map</a>
+      <a href="#views">Views</a>
+      <a href="#full-ai">Full AI</a>
+      <a href="#principles">Principles</a>
+      <a href="#deploy">Deploy</a>
+      <button type="button" class="nav-btn" id="themeToggle" aria-label="Toggle theme">Theme</button>
+      <a class="nav-btn primary" href="https://github.com/xAlisher/gitlore" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <!-- HERO -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-copy">
+        <div class="eyebrow">Open-source · MIT · Runs locally on your machine</div>
+        <h1>Watch who built a codebase—and how collaboration shifted over time.</h1>
+        <p class="hero-lead">
+          Paste any git repository URL. Gitlore turns its commit history into an interactive map you can scrub month by month: shared files, newcomers, code areas, releases, and—optionally for GitHub—PR reviews and source-linked decisions.
+        </p>
+        <div class="hero-ctas">
+          <a class="btn primary" href="#deploy">Deploy on your machine →</a>
+          <a class="btn" href="https://github.com/xAlisher/gitlore" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>
+        </div>
+        <div class="cmd-strip" aria-label="Quick start command">
+          <code id="heroCmd">git clone https://github.com/xAlisher/gitlore.git &amp;&amp; cd gitlore &amp;&amp; ./run.sh</code>
+          <button type="button" class="copy-btn" data-copy="#heroCmd">Copy</button>
+        </div>
+      </div>
+
+      <!-- LIVE INTERACTIVE HERO MAP -->
+      <div class="demo-frame" id="live-map">
+        <div class="demo-chrome">
+          <div class="chrome-left">
+            <span class="chrome-title">gitlore://northstar/compass</span>
+            <span class="demo-pill">Live stub demo</span>
+            <span class="chrome-stats" id="heroStats">–</span>
+          </div>
+          <div class="chrome-controls">
+            <div class="seg" role="group" aria-label="Demo data range">
+              <button type="button" id="hWin" aria-pressed="true">6m window</button>
+              <button type="button" id="hAll" aria-pressed="false">All time</button>
+            </div>
+            <button type="button" class="mini-btn" id="hRev" aria-pressed="true">Reviews</button>
+            <button type="button" class="mini-btn" id="hPin" aria-pressed="false">Pin Maya</button>
+          </div>
+        </div>
+
+        <div class="hero-stage">
+          <canvas id="heroGraph" aria-label="Interactive demo collaboration graph"></canvas>
+          <div class="map-legend">
+            <span><i class="dot"></i>contributor</span>
+            <span><i class="dot n"></i>newcomer</span>
+            <span id="hLgGone" hidden><i class="dot g"></i>earlier</span>
+            <span><i class="sq"></i>code area</span>
+            <span><i class="ln"></i>shared files</span>
+            <span id="hLgRev"><i class="ln rev"></i>PR review</span>
+          </div>
+          <div class="node-card" id="heroCard" hidden></div>
+          <div class="tap-hint" id="heroHint">Click any contributor or area · drag slider below</div>
+        </div>
+
+        <div class="demo-timeline">
+          <button type="button" class="play-btn" id="hPlay" aria-label="Play or pause timeline">❚❚</button>
+          <span class="period-lbl" id="hPeriod">–</span>
+          <span class="release-lbl" id="hRelease"></span>
+          <div class="slider-wrap">
+            <canvas id="hBars" aria-hidden="true"></canvas>
+            <input type="range" id="hMonth" min="0" max="41" value="30" step="1" aria-label="Demo month slider">
+          </div>
+        </div>
+      </div>
+      <p class="caption">Interactive preview running on a fictional stub repository (<code>northstar/compass</code>, 2023–2026) — zero real projects or personal data referenced.</p>
+    </div>
+  </section>
+
+  <!-- FEATURE BLOCK 1: FOUR SYNCHRONIZED VIEWS -->
+  <section class="section" id="views">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">Feature 01 · One Timeline, Four Lenses</div>
+        <h2>Go beyond the force graph with Storyline, Evolution, and Matrix views.</h2>
+        <p>Every snapshot powers four synchronized visualisations—no rankings, no productivity scores, just open-data relationships from git history.</p>
+      </div>
+
+      <div class="demo-frame">
+        <div class="demo-chrome">
+          <div class="view-tabs" role="tablist" aria-label="Live dashboard demos">
+            <button type="button" role="tab" data-demo-tab="storyline" aria-selected="true">Storyline</button>
+            <button type="button" role="tab" data-demo-tab="evolution" aria-selected="false">Evolution &amp; Cohorts</button>
+            <button type="button" role="tab" data-demo-tab="matrix" aria-selected="false">Collaboration Matrix</button>
+          </div>
+          <div class="chrome-right">
+            <span class="demo-pill" id="tabDesc">Contributors braided across code-area swimlanes</span>
+          </div>
+        </div>
+
+        <div class="viz-body">
+          <div id="tab-storyline" class="tab-panel"></div>
+          <div id="tab-evolution" class="tab-panel" hidden></div>
+          <div id="tab-matrix" class="tab-panel" hidden></div>
+        </div>
+      </div>
+
+      <div class="feature-triad">
+        <div class="triad-item">
+          <h3>Storyline Ribbons</h3>
+          <p>Trace each person's path across code areas over time. Lines braid together when people share a subsystem and show quiet gaps cleanly.</p>
+        </div>
+        <div class="triad-item">
+          <h3>Evolution &amp; Cohorts</h3>
+          <p>Watch code areas grow and mature alongside monthly Newcomer, Continuing, and Returning contributor cohorts and factual area coverage.</p>
+        </div>
+        <div class="triad-item">
+          <h3>Collaboration Matrix</h3>
+          <p>Switch between People × Code Areas and People × People (shared files + blue PR review dots), grouped by area rather than ranked by commit volume.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURE BLOCK 2: OPTIONAL FULL AI MODE -->
+  <section class="section alt" id="full-ai">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">Feature 02 · Optional Full AI Mode (GitHub)</div>
+        <h2>Reviews as platform facts. Decisions labelled as AI, always linked to sources.</h2>
+        <p>Basic Git mode needs zero AI keys and works with any git host. When you want discussion context on a GitHub repo, Full AI adds incremental PR/issue sync, upfront token estimates, review lines, and a searchable Decisions drawer.</p>
+      </div>
+
+      <div class="ai-split">
+        <!-- Live Full AI Search & Decisions Demo -->
+        <div class="demo-frame">
+          <div class="demo-chrome">
+            <div class="chrome-left">
+              <span class="ai-badge">AI</span>
+              <span class="chrome-title">Live Full AI Search &amp; Decisions</span>
+            </div>
+            <span class="demo-pill">Try typing "framing", "WAL", or "Maya"</span>
+          </div>
+          <div class="ai-demo-body">
+            <div class="ai-search-bar">
+              <input type="search" id="aiDemoSearch" placeholder="Search AI decisions, PR reviews, PRs/issues, or @logins…" autocomplete="off">
+              <div class="ai-filter-chips" id="aiFilterChips">
+                <button type="button" data-ai-kind="all" aria-pressed="true">All</button>
+                <button type="button" data-ai-kind="decision" aria-pressed="false">AI Decisions</button>
+                <button type="button" data-ai-kind="review" aria-pressed="false">Reviews</button>
+                <button type="button" data-ai-kind="thread" aria-pressed="false">PRs / Issues</button>
+              </div>
+            </div>
+            <div class="ai-disclaimer">AI-inferred statements always carry an AI badge, a warning that they may contain errors, and mandatory links to the exact source comments.</div>
+            <div class="ai-results" id="aiDemoResults"></div>
+          </div>
+        </div>
+
+        <!-- How Full AI Stays Safe & Predictable -->
+        <div class="ai-notes">
+          <div class="note-card">
+            <div class="note-kicker">01 · Estimate Before Spending</div>
+            <h3>No surprise model calls</h3>
+            <p>Pressing <strong>Estimate Full AI</strong> counts eligible threads and approximates tokens first, stating which backend will run before asking you to confirm.</p>
+          </div>
+          <div class="note-card">
+            <div class="note-kicker">02 · Bring Your Own Model</div>
+            <h3>Claude CLI or any OpenAI-compatible API</h3>
+            <p>Use your signed-in local <code>claude</code> CLI (tools disabled via <code>--tools ""</code>) or point <code>LLM_BACKEND=api</code> at OpenAI, Anthropic proxies, or local Ollama.</p>
+          </div>
+          <div class="note-card">
+            <div class="note-kicker">03 · Cached &amp; Resumable</div>
+            <h3>Never pay for the same thread twice</h3>
+            <p>Every GitHub item and model result is cached in SQLite (<code>llm_cache</code>). Hit a rate or usage limit? Pause safely and resume later without repeating finished threads.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURE BLOCK 3: PRINCIPLES & ENGINE HIGHLIGHTS -->
+  <section class="section" id="principles">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">Feature 03 · Honest Design &amp; Local Architecture</div>
+        <h2>Built for clarity, privacy, and zero operational fuss.</h2>
+      </div>
+
+      <div class="grid-4">
+        <div class="card">
+          <div class="card-num">01</div>
+          <h3>No scores or leaderboards</h3>
+          <p>Gitlore visualises open data as relationships over time. It never ranks developers, and grey nodes mean "no commits in this window"—never "left the team."</p>
+        </div>
+        <div class="card">
+          <div class="card-num">02</div>
+          <h3>Zero AI needed for Git mode</h3>
+          <p>Analyse any GitHub, GitLab, Codeberg, or private SSH clone URL with just Python 3.12 and <code>git</code>. No API keys, no external services, no build tools.</p>
+        </div>
+        <div class="card">
+          <div class="card-num">03</div>
+          <h3>Private code stays on disk</h3>
+          <p>Runs locally on <code>127.0.0.1</code>. Bare mirrors, SQLite WAL database, and immutable gzipped snapshots live in one <code>./data</code> folder—backup is a folder copy.</p>
+        </div>
+        <div class="card">
+          <div class="card-num">04</div>
+          <h3>Hardened by default</h3>
+          <p>URL validation blocks local paths and private IPs by default, git runs without shell or hooks, secrets stay out of DB/snapshots/logs, and every string is escaped.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DEPLOY CTA -->
+  <section class="section deploy-section" id="deploy">
+    <div class="container">
+      <div class="deploy-box">
+        <div class="deploy-left">
+          <div class="eyebrow">Self-Hosted · MIT License</div>
+          <h2>Deploy Gitlore on your machine in one command.</h2>
+          <p>Requires Python 3.12+ and <code>git</code>. No Docker, no external database, no frontend bundler. Clone the engine, run <code>./run.sh</code>, and open <code>http://127.0.0.1:8000</code>.</p>
+          <div class="hero-ctas">
+            <a class="btn primary" href="https://github.com/xAlisher/gitlore" target="_blank" rel="noopener noreferrer">Get Gitlore on GitHub ↗</a>
+            <a class="btn" href="https://github.com/xAlisher/gitlore/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">v0.1.0 Release</a>
+          </div>
+        </div>
+
+        <div class="terminal-box" aria-label="Terminal install steps">
+          <div class="term-head">
+            <span>shell</span>
+            <button type="button" class="copy-btn" data-copy="#deployCode">Copy</button>
+          </div>
+<pre id="deployCode">git clone https://github.com/xAlisher/gitlore.git
+cd gitlore
+./run.sh
+# Open http://127.0.0.1:8000</pre>
+          <div class="term-foot">
+            Optional: add a read-only GitHub token in the UI for 5,000 req/hr, and sign in to <code>claude</code> CLI (or set <code>LLM_BACKEND=api</code>) for Full AI mode.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container foot-inner">
+    <span><strong>gitlore</strong> · Open-source repository history explorer · MIT License</span>
+    <span>
+      <a href="https://github.com/xAlisher/gitlore" target="_blank" rel="noopener noreferrer">github.com/xAlisher/gitlore</a>
+      · Local-first · Do not expose without authentication
+    </span>
+  </div>
+</footer>
+
+<div class="tooltip" id="demoTooltip" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="demo-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
