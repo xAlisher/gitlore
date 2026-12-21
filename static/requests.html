@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gitlore · Previous Requests</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/static/css/common.css?v=4">
+<link rel="stylesheet" href="/static/css/home.css?v=4">
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <a class="brand" href="/">gitlore</a>
+    <nav class="top-actions" aria-label="Navigation and settings">
+      <a class="ghost-btn" href="/">+ New request</a>
+      <button type="button" class="ghost-btn" id="ghPill" aria-expanded="false" aria-controls="tokenPanel">
+        <i class="dot" id="ghDot"></i><span id="ghLabel">GitHub token</span>
+      </button>
+      <button type="button" class="ghost-btn" id="themeToggle" aria-label="Toggle dark or light theme">Theme</button>
+    </nav>
+  </header>
+
+  <section class="token-drawer" id="tokenPanel" hidden aria-labelledby="tokenTitle">
+    <div class="drawer-head">
+      <strong id="tokenTitle">GitHub Token</strong>
+      <button type="button" class="ghost-btn" id="closeTokenPanel">Close</button>
+    </div>
+    <p class="drawer-copy">
+      Raises GitHub API limit from 60 to 5,000 req/hr and enables private repos. Create one at
+      <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens/new</a>.
+      Never stored in SQLite, snapshots, or logs.
+    </p>
+    <div class="token-perms">
+      <div><strong>Public repos only:</strong> <em>Repository access</em> → <strong>Public repositories</strong>. Leave all permissions empty.</div>
+      <div><strong>Private repos:</strong> <em>Repository access</em> → select repos; <em>Repository permissions</em> → <strong>Contents</strong>, <strong>Issues</strong>, <strong>Pull requests</strong> = <strong>Read-only</strong>. Leave <em>Account permissions</em> empty.</div>
+    </div>
+    <form id="tokenForm" class="token-form" autocomplete="off">
+      <div class="token-row">
+        <input type="password" id="ghTokenInput" placeholder="ghp_... or github_pat_..." autocomplete="new-password" aria-label="GitHub personal access token">
+        <button type="submit" class="btn primary" id="saveTokenBtn">Verify &amp; Apply</button>
+        <button type="button" class="btn danger" id="clearTokenBtn" hidden>Clear</button>
+      </div>
+      <label class="checkbox-row">
+        <input type="checkbox" id="persistTokenChk" checked>
+        <span>Remember across restarts (gitignored <code>.env</code>, <code>chmod 600</code>)</span>
+      </label>
+    </form>
+    <div id="tokenFeedback" class="feedback" hidden></div>
+  </section>
+
+  <main class="stage has-history">
+    <section class="history" style="margin-top:0;padding-top:0;border-top:0;" aria-labelledby="listTitle">
+      <div class="history-head">
+        <h2 id="listTitle">Previous requests</h2>
+        <span class="history-meta" id="refreshHint"></span>
+      </div>
+      <div id="listError" class="error-box" hidden role="alert"></div>
+      <div id="reqListWrap" class="req-list">
+        <p class="url-sub">Loading…</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Local only · no login · do not expose to the internet without an authenticating reverse proxy</span>
+    <span id="versionInfo"></span>
+  </footer>
+</div>
+
+<script src="/static/js/requests.js?v=4"></script>
+</body>
+</html>

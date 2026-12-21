@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gitlore</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/static/css/common.css?v=4">
+<link rel="stylesheet" href="/static/css/home.css?v=4">
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <a class="brand" href="/">gitlore</a>
+    <nav class="top-actions" aria-label="Navigation and settings">
+      <a class="ghost-btn" id="prevReqLink" href="/requests" hidden>Previous requests</a>
+      <button type="button" class="ghost-btn" id="ghPill" aria-expanded="false" aria-controls="tokenPanel">
+        <i class="dot" id="ghDot"></i><span id="ghLabel">GitHub token</span>
+      </button>
+      <button type="button" class="ghost-btn" id="themeToggle" aria-label="Toggle dark or light theme">Theme</button>
+    </nav>
+  </header>
+
+  <section class="token-drawer" id="tokenPanel" hidden aria-labelledby="tokenTitle">
+    <div class="drawer-head">
+      <strong id="tokenTitle">GitHub Token</strong>
+      <button type="button" class="ghost-btn" id="closeTokenPanel">Close</button>
+    </div>
+    <p class="drawer-copy">
+      Raises GitHub API limit from 60 to 5,000 req/hr and enables private repos. Create one at
+      <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens/new</a>.
+      Never stored in SQLite, snapshots, or logs.
+    </p>
+    <div class="token-perms">
+      <div><strong>Public repos only:</strong> <em>Repository access</em> → <strong>Public repositories</strong>. Leave all permissions empty.</div>
+      <div><strong>Private repos:</strong> <em>Repository access</em> → select repos; <em>Repository permissions</em> → <strong>Contents</strong>, <strong>Issues</strong>, <strong>Pull requests</strong> = <strong>Read-only</strong>. Leave <em>Account permissions</em> empty.</div>
+    </div>
+    <form id="tokenForm" class="token-form" autocomplete="off">
+      <div class="token-row">
+        <input type="password" id="ghTokenInput" placeholder="ghp_... or github_pat_..." autocomplete="new-password" aria-label="GitHub personal access token">
+        <button type="submit" class="btn primary" id="saveTokenBtn">Verify &amp; Apply</button>
+        <button type="button" class="btn danger" id="clearTokenBtn" hidden>Clear</button>
+      </div>
+      <label class="checkbox-row">
+        <input type="checkbox" id="persistTokenChk" checked>
+        <span>Remember across restarts (gitignored <code>.env</code>, <code>chmod 600</code>)</span>
+      </label>
+    </form>
+    <div id="tokenFeedback" class="feedback" hidden></div>
+  </section>
+
+  <main class="stage">
+    <section class="composer" aria-label="Analyse a repository">
+      <p class="lead">Map who worked with whom in any git repository over time.</p>
+
+      <form id="reqForm" novalidate>
+        <div class="url-box">
+          <input
+            type="text"
+            id="repoUrl"
+            name="url"
+            placeholder="Paste a repository URL (e.g. https://github.com/owner/repo)"
+            autocomplete="off"
+            spellcheck="false"
+            autofocus
+            required
+          >
+          <button type="button" class="clear-url" id="clearUrl" hidden aria-label="Clear URL">×</button>
+        </div>
+
+        <p class="url-sub" id="urlSub">Works with GitHub, GitLab, Codeberg, or SSH URLs. Paste a link to choose options and run.</p>
+
+        <!-- Disclosed once a URL is entered -->
+        <div class="disclosure" id="detailsPanel" hidden>
+          <div class="disclosure-row">
+            <div class="field">
+              <span class="field-label">Mode</span>
+              <div class="seg-switch" role="group" aria-label="Request type">
+                <button type="button" id="typeGit" data-type="git" aria-pressed="true">Git</button>
+                <button type="button" id="typeAi" data-type="ai" aria-pressed="false">Full AI</button>
+              </div>
+              <div class="field-hint" id="aiHint"></div>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <span class="field-label">Period</span>
+                <div class="presets">
+                  <button type="button" class="text-link" data-preset="all">All</button>
+                  <button type="button" class="text-link" data-preset="6m">6m</button>
+                  <button type="button" class="text-link" data-preset="12m">12m</button>
+                </div>
+              </div>
+              <div class="period-inputs">
+                <input type="month" id="periodFrom" aria-label="Start month">
+                <span class="sep">–</span>
+                <input type="month" id="periodTo" aria-label="End month">
+              </div>
+            </div>
+          </div>
+
+          <div class="cta-row">
+            <button type="submit" class="btn primary cta-btn" id="submitBtn">Build Git Map →</button>
+            <span class="field-hint" id="submitHint"></span>
+          </div>
+        </div>
+      </form>
+
+      <div id="formError" class="error-box" hidden role="alert"></div>
+
+      <!-- Disclosed on Full AI estimate before any model call -->
+      <div id="estimateBox" class="estimate-box" hidden aria-live="polite">
+        <div class="est-head">
+          <span class="ai-badge">AI Estimate</span>
+          <span id="estimateSummary"></span>
+        </div>
+        <div class="est-metrics" id="estimateStats"></div>
+        <div class="est-note" id="estimateNote"></div>
+        <div class="cta-row">
+          <button type="button" class="btn primary" id="confirmAiBtn">Confirm &amp; Start Full AI</button>
+          <button type="button" class="btn" id="cancelAiBtn">Cancel</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Local only · no login · do not expose to the internet without an authenticating reverse proxy</span>
+    <span id="versionInfo"></span>
+  </footer>
+</div>
+
+<script src="/static/js/home.js?v=4"></script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gitlore Map</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/static/css/common.css?v=2">
+<link rel="stylesheet" href="/static/css/map.css?v=2">
+</head>
+<body>
+
+<header class="top">
+  <div class="top-row">
+    <div class="title-group">
+      <a class="back-link" href="/requests">← Requests</a>
+      <h1><a href="/" style="text-decoration:none;">gitlore</a><span id="repoName">://</span></h1>
+      <div class="meta-strip" id="metaStrip"></div>
+    </div>
+    <div class="top-tools">
+      <button type="button" class="tool-btn" id="decisionsToggle" hidden aria-pressed="false">Decisions</button>
+      <a class="tool-btn" id="downloadJson" href="#" hidden>Export JSON</a>
+      <button type="button" class="tool-btn" id="themeToggle" aria-label="Toggle dark or light theme">Theme</button>
+    </div>
+  </div>
+
+  <div class="mid-row">
+    <div class="stats" aria-live="polite">
+      <div class="stat"><b id="sActive">–</b><span id="lActive">active</span></div>
+      <div class="stat"><b id="sNew">–</b><span>new</span></div>
+      <div class="stat"><b id="sCommits">–</b><span id="lCommits">commits</span></div>
+      <div class="stat" id="statReviews" hidden><b id="sReviews">–</b><span>review links</span></div>
+      <div class="stat" id="statDecisions" hidden><b id="sDecisions">–</b><span>AI decisions</span></div>
+    </div>
+
+    <div class="view-tabs" role="tablist" aria-label="Visualisation view">
+      <button type="button" role="tab" data-view="map" aria-selected="true">Map</button>
+      <button type="button" role="tab" data-view="storyline" aria-selected="false">Storyline</button>
+      <button type="button" role="tab" data-view="evolution" aria-selected="false">Evolution</button>
+      <button type="button" role="tab" data-view="matrix" aria-selected="false">Matrix</button>
+    </div>
+  </div>
+
+  <div class="switches">
+    <div class="seg" role="group" aria-label="Data range">
+      <span>Data</span>
+      <button id="dWin" data-data="win" aria-pressed="true">6-month window</button>
+      <button id="dAll" data-data="all" aria-pressed="false">All time</button>
+    </div>
+    <div class="seg map-only" role="group" aria-label="Circle size">
+      <span>Size</span>
+      <button id="zLinks" data-size="links" aria-pressed="true">Collaborators</button>
+      <button id="zCommits" data-size="commits" aria-pressed="false">Commits</button>
+    </div>
+    <div class="seg map-only">
+      <button id="lbl" aria-pressed="true">Labels</button>
+    </div>
+    <div class="seg map-only" id="revSwitchWrap" hidden>
+      <button id="revToggle" aria-pressed="true">Reviews</button>
+    </div>
+    <div class="seg map-only" id="coSwitchWrap" hidden>
+      <button id="coToggle" aria-pressed="false">Co-authors</button>
+    </div>
+    <div class="search-wrap">
+      <input type="search" id="quickSearch" placeholder="Find person or area (/)" autocomplete="off" aria-label="Find person or code area">
+      <div class="search-results" id="searchResults" hidden></div>
+    </div>
+  </div>
+</header>
+
+<main class="stage" id="stage">
+  <!-- View 1: 2D Force-Directed Map (Core Prototype View) -->
+  <div class="view-pane" id="pane-map">
+    <canvas id="graph" aria-label="Graph of contributors and code areas"></canvas>
+    <div class="legend" id="mapLegend">
+      <span><i class="dot"></i>contributor</span>
+      <span><i class="dot n"></i>newcomer</span>
+      <span id="lgGone" hidden><i class="dot g"></i>earlier contributor</span>
+      <span><i class="sq"></i>code area</span>
+      <span><i class="ln"></i>shared files</span>
+      <span id="lgRev" hidden><i class="ln rev"></i>review</span>
+      <span id="lgCo" hidden><i class="ln co"></i>co-authored</span>
+    </div>
+    <button id="reset" hidden>Fit all</button>
+  </div>
+
+  <!-- View 2: Storyline View -->
+  <div class="view-pane" id="pane-storyline" hidden></div>
+
+  <!-- View 3: Project Evolution Dashboard -->
+  <div class="view-pane" id="pane-evolution" hidden></div>
+
+  <!-- View 4: Collaboration Matrix -->
+  <div class="view-pane" id="pane-matrix" hidden></div>
+
+  <button id="pinned" hidden></button>
+  <div id="msg">Loading snapshot…</div>
+
+  <!-- Decisions Side Drawer (Full AI only) -->
+  <aside class="decisions-drawer" id="decisionsDrawer" hidden aria-label="AI-extracted decisions">
+    <div class="decisions-head">
+      <div class="decisions-head-top">
+        <strong><span class="ai-badge">AI</span> Decisions</strong>
+        <button type="button" class="tool-btn" id="closeDecisions" aria-label="Close decisions panel">×</button>
+      </div>
+      <div class="decisions-disclaimer">AI-inferred from GitHub discussions · may contain errors · verify via source links.</div>
+      <input type="search" id="decisionsSearch" class="decisions-search" placeholder="Filter decisions by keyword, #PR, or person…" autocomplete="off" aria-label="Filter decisions">
+      <div class="decisions-filter" id="decisionsFilter"></div>
+    </div>
+    <div class="decisions-list" id="decisionsList"></div>
+  </aside>
+
+  <!-- Node Detail Card -->
+  <section class="sheet" id="sheet" hidden aria-live="polite">
+    <button id="close" aria-label="Close">×</button>
+    <div id="sheetBody"></div>
+  </section>
+
+  <div class="chart-tooltip" id="tooltip" hidden></div>
+</main>
+
+<footer class="time">
+  <div class="timehead">
+    <button id="play" aria-label="Play history" title="Play / Pause (Space)">▶</button>
+    <button class="step-btn" id="stepPrev" aria-label="Previous month" title="Previous month (←)">‹</button>
+    <button class="step-btn" id="stepNext" aria-label="Next month" title="Next month (→)">›</button>
+    <button id="speed" aria-label="Playback speed" title="Cycle playback speed">1×</button>
+    <div id="period">–</div>
+    <div id="release"></div>
+  </div>
+  <div class="track"><canvas id="bars" aria-hidden="true"></canvas></div>
+  <input type="range" id="month" min="0" max="0" value="0" step="1" aria-label="Month">
+  <div class="years" id="years"></div>
+  <details class="how">
+    <summary>How this is computed</summary>
+    <p id="howText">Source: git commits on the default branch, merge commits excluded. A solid line between two people means they edited the same files during the six months ending at the selected month; lines always show that window. In the 6-month window view, people, areas and sizes cover only that window. In the All time view everything accumulates from the first commit to the selected month, and people with no commits in the window stay on the map in grey (no commits in the window does not mean someone left). Circle size is either the number of people someone shared files with or their commit count. Pinning a person or an area from its card keeps it at the centre while the slider moves; one can be pinned at a time. With Labels off, names appear only for the selected node and its neighbours. A newcomer is someone whose first commit falls inside the window. Bars are commits per month; ticks above them are releases. Keyboard: Space to play/pause, ←/→ to step months, / to search.</p>
+  </details>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="/static/js/views/storyline.js?v=2"></script>
+<script src="/static/js/views/evolution.js?v=2"></script>
+<script src="/static/js/views/matrix.js?v=2"></script>
+<script src="/static/js/map.js?v=3"></script>
+</body>
+</html>
