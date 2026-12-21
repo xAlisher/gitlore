@@ -293,7 +293,7 @@ window.GitloreStoryline = (() => {
         .text(shortName(D.people[pid].n));
 
       g.on('mouseenter', (event) => {
-        tooltip.innerHTML = `<strong>${esc(D.people[pid].n)}</strong><br>${D.people[pid].c} commits (${D.people[pid].f} – ${D.people[pid].l})`;
+        tooltip.innerHTML = `<strong>${esc(D.people[pid].n)}</strong><br>${Number(D.people[pid].c)} commits (${esc(D.people[pid].f)} – ${esc(D.people[pid].l)})`;
         tooltip.hidden = false;
         tooltip.style.left = (event.clientX + 12) + 'px';
         tooltip.style.top = (event.clientY + 12) + 'px';

@@ -24,6 +24,8 @@ class Config:
     git_timeout_sec: int
     git_max_repo_mb: int
     llm_timeout_sec: int
+    host: str = "127.0.0.1"
+    port: int = 8000
 
     @property
     def db_path(self) -> Path:
@@ -125,6 +127,8 @@ def load_config() -> Config:
         git_timeout_sec=int(os.environ.get("GITLORE_GIT_TIMEOUT", "600")),
         git_max_repo_mb=int(os.environ.get("GITLORE_MAX_REPO_MB", "4096")),
         llm_timeout_sec=int(os.environ.get("GITLORE_LLM_TIMEOUT", "120")),
+        host=_clean("HOST") or "127.0.0.1",
+        port=int(os.environ.get("PORT", "8000")),
     )
 
 

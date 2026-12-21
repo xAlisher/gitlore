@@ -20,10 +20,32 @@ from gitlore.config import AIReadiness, Config, check_ai_readiness, load_config,
 from gitlore.db import Database
 from gitlore.git_pipeline import validate_period
 from gitlore.github_client import GitHubClient, GitHubError, GitHubRateLimitError
-from gitlore.security import URLValidationError, parse_and_validate_repo_url
+from gitlore.security import (
+    PathContainmentError,
+    URLValidationError,
+    allowed_hosts_for,
+    is_allowed_origin,
+    parse_and_validate_repo_url,
+    safe_child_path,
+    sanitize_error,
+    validate_request_id,
+)
 from gitlore.worker import Worker
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+CSP_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' https://cdnjs.cloudflare.com; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com; "
+    "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "frame-ancestors 'none'"
+)
 
 
 class RequestCreateBody(BaseModel):
@@ -104,6 +126,48 @@ def create_app(
     app.state.db = db
     app.state.worker = worker
     app.state.ai_readiness = ai_readiness
+    allowed_hosts = allowed_hosts_for(config.host, config.port)
+    app.state.allowed_hosts = allowed_hosts
+
+    @app.middleware("http")
+    async def security_middleware(request: Request, call_next: Any) -> Response:
+        def _apply_headers(resp: Response) -> Response:
+            resp.headers["Content-Security-Policy"] = CSP_POLICY
+            resp.headers["X-Content-Type-Options"] = "nosniff"
+            resp.headers["Referrer-Policy"] = "no-referrer"
+            resp.headers["X-Frame-Options"] = "DENY"
+            return resp
+
+        # 1. Host header validation (blocks DNS rebinding & cross-host attacks)
+        host_hdr = (request.headers.get("host") or "").strip().lower()
+        if not host_hdr or host_hdr not in app.state.allowed_hosts:
+            return _apply_headers(
+                JSONResponse(status_code=403, content={"detail": "Forbidden Host header."})
+            )
+
+        # 2. Same-origin & JSON Content-Type validation on state-changing requests
+        if request.method.upper() in ("POST", "PUT", "PATCH", "DELETE"):
+            origin = request.headers.get("origin")
+            referer = request.headers.get("referer")
+            origin_source = origin if origin is not None else referer
+            if not is_allowed_origin(origin_source, app.state.allowed_hosts):
+                return _apply_headers(
+                    JSONResponse(
+                        status_code=403,
+                        content={"detail": "Forbidden cross-origin or missing Origin/Referer header."},
+                    )
+                )
+            ct = (request.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
+            if ct != "application/json":
+                return _apply_headers(
+                    JSONResponse(
+                        status_code=415,
+                        content={"detail": "Content-Type must be application/json."},
+                    )
+                )
+
+        response = await call_next(request)
+        return _apply_headers(response)
 
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -118,7 +182,11 @@ def create_app(
 
     @app.get("/r/{request_id}", include_in_schema=False)
     def map_page(request_id: str) -> FileResponse:
-        req = db.get_request(request_id)
+        try:
+            req_id = validate_request_id(request_id)
+        except PathContainmentError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        req = db.get_request(req_id)
         if not req:
             raise HTTPException(status_code=404, detail="Request not found.")
         return FileResponse(STATIC_DIR / "map.html")
@@ -155,9 +223,9 @@ def create_app(
                 with factory() as gh:
                     rate_limit = gh.check_rate_limit()
             except GitHubRateLimitError as exc:
-                raise HTTPException(status_code=429, detail=str(exc)) from exc
+                raise HTTPException(status_code=429, detail=sanitize_error(str(exc), (tok,))) from exc
             except GitHubError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
+                raise HTTPException(status_code=400, detail=sanitize_error(str(exc), (tok,))) from exc
 
         new_cfg = replace(app.state.config, github_token=tok or None)
         app.state.config = new_cfg
@@ -182,7 +250,11 @@ def create_app(
 
     @app.get("/api/requests/{request_id}")
     def api_get_request(request_id: str) -> dict[str, Any]:
-        row = db.get_request(request_id)
+        try:
+            req_id = validate_request_id(request_id)
+        except PathContainmentError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        row = db.get_request(req_id)
         if not row:
             raise HTTPException(status_code=404, detail="Request not found.")
         return _format_request_row(row)
@@ -247,7 +319,9 @@ def create_app(
                 detail="Full AI is only available for repositories hosted on GitHub. Choose Git for other hosts.",
             )
 
-        mirror_rel = str(Path("repos") / parsed.host / parsed.owner / f"{parsed.name}.git")
+        owner_parts = [p for p in parsed.owner.split("/") if p]
+        mirror_abs = safe_child_path(config.repos_dir, parsed.host, *owner_parts, f"{parsed.name}.git")
+        mirror_rel = str(mirror_abs.relative_to(config.data_dir.resolve()))
         repo_row = db.upsert_repo(
             url=parsed.normalized_url,
             host=parsed.host,
@@ -268,27 +342,35 @@ def create_app(
 
     @app.post("/api/requests/{request_id}/resume")
     def api_resume_request(request_id: str) -> dict[str, Any]:
-        row = db.get_request(request_id)
+        try:
+            req_id = validate_request_id(request_id)
+        except PathContainmentError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        row = db.get_request(req_id)
         if not row:
             raise HTTPException(status_code=404, detail="Request not found.")
         if row["status"] not in ("waiting", "failed"):
             raise HTTPException(status_code=409, detail="Only waiting or failed requests can be resumed.")
-        db.requeue_waiting_request(request_id)
+        db.requeue_waiting_request(req_id)
         worker.notify()
-        return _format_request_row(db.get_request(request_id))  # type: ignore[arg-type]
+        return _format_request_row(db.get_request(req_id))  # type: ignore[arg-type]
 
     @app.delete("/api/requests/{request_id}")
     def api_delete_request(request_id: str) -> dict[str, Any]:
-        row = db.get_request(request_id)
+        try:
+            req_id = validate_request_id(request_id)
+            snap_dir = safe_child_path(config.snapshots_dir, req_id)
+        except PathContainmentError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        row = db.get_request(req_id)
         if not row:
             raise HTTPException(status_code=404, detail="Request not found.")
         if row["status"] == "running":
             raise HTTPException(status_code=409, detail="Cannot delete a request while it is running.")
-        db.delete_request(request_id)
-        snap_dir = config.snapshots_dir / request_id
+        db.delete_request(req_id)
         if snap_dir.exists():
             shutil.rmtree(snap_dir, ignore_errors=True)
-        return {"deleted": request_id}
+        return {"deleted": req_id}
 
     @app.get("/api/requests/{request_id}/snapshot")
     def api_get_snapshot(
@@ -296,12 +378,19 @@ def create_app(
         request: Request,
         download: int = Query(default=0),
     ) -> Response:
-        row = db.get_request(request_id)
+        try:
+            req_id = validate_request_id(request_id)
+            expected_snap = safe_child_path(config.snapshots_dir, req_id, "snapshot.json.gz")
+        except PathContainmentError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        row = db.get_request(req_id)
         if not row:
             raise HTTPException(status_code=404, detail="Request not found.")
         if row["status"] != "done" or not row.get("snapshot_path"):
             raise HTTPException(status_code=409, detail="Snapshot is not ready yet.")
         snap_abs = (config.data_dir / row["snapshot_path"]).resolve()
+        if snap_abs != expected_snap or not snap_abs.is_relative_to(config.snapshots_dir.resolve()):
+            raise HTTPException(status_code=400, detail="Invalid snapshot path.")
         if not snap_abs.exists():
             raise HTTPException(status_code=404, detail="Snapshot file is missing on disk.")
 

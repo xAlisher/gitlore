@@ -8,8 +8,18 @@
   ];
 
   const $ = id => document.getElementById(id);
-  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const safeUrl = u => (typeof u === 'string' && u.startsWith('https://')) ? u : null;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safeUrl = u => {
+    if (typeof u !== 'string') return null;
+    const s = u.trim();
+    if (!s || /[\x00-\x1f\x7f\s]/.test(s)) return null;
+    try {
+      const p = new URL(s);
+      return p.protocol === 'https:' ? p.href : null;
+    } catch {
+      return null;
+    }
+  };
   const ym = d => (+d.slice(0, 4)) * 12 + (+d.slice(5, 7)) - 1;
   const ymLabel = m => MONTHS[((m % 12) + 12) % 12] + ' ' + Math.floor(m / 12);
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);

@@ -63,6 +63,14 @@ def _cache_key(model_id: str, canonical_input: str) -> str:
     return h.hexdigest()
 
 
+def _neutralize_delimiters(text: str) -> str:
+    """Prevent untrusted thread text from closing or injecting our prompt data delimiters."""
+    return (
+        text.replace("</untrusted_thread_data>", "[/untrusted_thread_data]")
+        .replace("<untrusted_thread_data>", "[untrusted_thread_data]")
+    )
+
+
 def _build_thread_prompt(
     thread: dict[str, Any],
     entries: list[dict[str, Any]],
@@ -82,11 +90,11 @@ def _build_thread_prompt(
     lines = [
         "<untrusted_thread_data>",
         f"THREAD: {thread['kind'].upper()} #{thread['body'].get('number')}",
-        f"TITLE: {(thread['body'].get('title') or '')[:300]}",
-        f"AUTHOR: {thread.get('author_login') or 'unknown'}",
+        f"TITLE: {_neutralize_delimiters((thread['body'].get('title') or '')[:300])}",
+        f"AUTHOR: {_neutralize_delimiters(thread.get('author_login') or 'unknown')}",
         f"CLOSED_AT: {thread['body'].get('closed_at') or thread['body'].get('merged_at') or ''}",
-        f"[id={opening_id}] @{thread.get('author_login') or 'unknown'} ({thread.get('created_at') or ''}):",
-        (thread["body"].get("body") or "(no description)")[:3000],
+        f"[id={opening_id}] @{_neutralize_delimiters(thread.get('author_login') or 'unknown')} ({thread.get('created_at') or ''}):",
+        _neutralize_delimiters((thread["body"].get("body") or "(no description)")[:3000]),
         "",
         "COMMENTS_AND_REVIEWS:",
     ]
@@ -97,17 +105,17 @@ def _build_thread_prompt(
     for ev in entries:
         cid = str(ev["external_id"])
         url = validate_https_url(ev.get("url"))
-        author = ev.get("author_login") or "unknown"
+        author = _neutralize_delimiters(ev.get("author_login") or "unknown")
         created = ev.get("created_at") or ""
         state = ev["body"].get("state")
-        text = (ev["body"].get("text") or "").strip()
+        text = _neutralize_delimiters((ev["body"].get("text") or "").strip())
         if not text and not state:
             continue
         if url:
             valid_sources[cid] = {
                 "comment_id": cid,
                 "url": url,
-                "author": author,
+                "author": ev.get("author_login") or "unknown",
                 "created_at": created,
             }
         tag = f" ({state})" if state else ""
@@ -157,20 +165,40 @@ def validate_decision_output(
     summary = " ".join(summary.strip().split())[:400]
 
     raw_ids = raw.get("source_comment_ids")
-    if not isinstance(raw_ids, list):
-        raw_ids = []
+    if not isinstance(raw_ids, list) or not raw_ids:
+        return {
+            "has_decision": False,
+            "summary": "",
+            "decided_by": [],
+            "disagreed_by": [],
+            "sources": [],
+        }
 
+    # Strict rule: discard the decision unless EVERY cited source id is an actual fetched comment for this thread
     sources: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     for cid in raw_ids:
         if not isinstance(cid, str):
-            continue
+            return {
+                "has_decision": False,
+                "summary": "",
+                "decided_by": [],
+                "disagreed_by": [],
+                "sources": [],
+            }
         key = cid.strip()
-        if key in valid_sources and key not in seen_ids:
+        if not key or key not in valid_sources:
+            return {
+                "has_decision": False,
+                "summary": "",
+                "decided_by": [],
+                "disagreed_by": [],
+                "sources": [],
+            }
+        if key not in seen_ids:
             seen_ids.add(key)
             sources.append(valid_sources[key])
 
-    # Rule: "A statement without a valid source link is discarded."
     if not sources:
         return {
             "has_decision": False,

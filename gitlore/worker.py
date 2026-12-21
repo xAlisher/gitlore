@@ -18,7 +18,12 @@ from gitlore.github_client import (
     build_review_graph,
 )
 from gitlore.llm_backends import LLMBackend, LLMError, LLMRateLimitError, create_llm_backend
-from gitlore.security import parse_and_validate_repo_url, sanitize_error
+from gitlore.security import (
+    parse_and_validate_repo_url,
+    safe_child_path,
+    sanitize_error,
+    validate_request_id,
+)
 from gitlore.snapshot import write_snapshot_atomic
 
 logger = logging.getLogger("gitlore.worker")
@@ -156,8 +161,9 @@ class Worker:
                 snapshot["meta"]["ai"] = ai_summary
 
             report("writing snapshot", 0.97, mirror.head_sha)
-            snap_rel = Path("snapshots") / req_id / "snapshot.json.gz"
-            snap_abs = self.cfg.data_dir / snap_rel
+            safe_req_id = validate_request_id(req_id)
+            snap_abs = safe_child_path(self.cfg.snapshots_dir, safe_req_id, "snapshot.json.gz")
+            snap_rel = snap_abs.relative_to(self.cfg.data_dir.resolve())
             write_snapshot_atomic(snap_abs, snapshot)
 
             stats: dict[str, Any] = {

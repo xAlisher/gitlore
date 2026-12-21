@@ -413,9 +413,14 @@ def test_estimate_endpoint_and_api_validation(tmp_path: Path) -> None:
             billing_note="Draws on your Claude plan limits, shared with your other Claude use.",
         ),
     )
-    with TestClient(app) as tc:
+    with TestClient(app, base_url="http://127.0.0.1:8000") as tc:
+        same_origin = {"Origin": "http://127.0.0.1:8000"}
         # Estimate works and explains claude_cli plan limits
-        r = tc.post("/api/estimate", json={"url": "https://github.com/org/demo", "period_from": "2026-01", "period_to": "2026-06"})
+        r = tc.post(
+            "/api/estimate",
+            json={"url": "https://github.com/org/demo", "period_from": "2026-01", "period_to": "2026-06"},
+            headers=same_origin,
+        )
         assert r.status_code == 200
         body = r.json()
         assert body["threads_estimated"] == 2
@@ -424,23 +429,27 @@ def test_estimate_endpoint_and_api_validation(tmp_path: Path) -> None:
         assert "plan limits" in body["billing_note"]
 
         # Malformed / forbidden URLs rejected with clear 400 message
-        bad = tc.post("/api/requests", json={"url": "file:///etc/passwd", "type": "git"})
+        bad = tc.post("/api/requests", json={"url": "file:///etc/passwd", "type": "git"}, headers=same_origin)
         assert bad.status_code == 400
         assert "Only https://" in bad.json()["detail"]
 
-        bad2 = tc.post("/api/requests", json={"url": "https://127.0.0.1/a/b", "type": "git"})
+        bad2 = tc.post("/api/requests", json={"url": "https://127.0.0.1/a/b", "type": "git"}, headers=same_origin)
         assert bad2.status_code == 400
         assert "blocked" in bad2.json()["detail"].lower()
 
         # Full AI rejected for non-GitHub hosts
-        bad3 = tc.post("/api/requests", json={"url": "https://codeberg.org/forgejo/forgejo", "type": "ai"})
+        bad3 = tc.post("/api/requests", json={"url": "https://codeberg.org/forgejo/forgejo", "type": "ai"}, headers=same_origin)
         assert bad3.status_code == 400
         assert "GitHub" in bad3.json()["detail"]
 
         # Runtime GitHub token setting & clearing (persisted to temp .env with chmod 600)
         env_file = tmp_path / ".env"
         app.state.env_path = env_file
-        set_r = tc.post("/api/settings/github-token", json={"token": "ghp_testtoken123", "persist": True})
+        set_r = tc.post(
+            "/api/settings/github-token",
+            json={"token": "ghp_testtoken123", "persist": True},
+            headers=same_origin,
+        )
         assert set_r.status_code == 200
         sdata = set_r.json()
         assert sdata["github_token_configured"] is True
@@ -450,7 +459,11 @@ def test_estimate_endpoint_and_api_validation(tmp_path: Path) -> None:
         assert env_file.exists() and (env_file.stat().st_mode & 0o777) == 0o600
         assert app.state.worker.cfg.github_token == "ghp_testtoken123"
 
-        clr_r = tc.post("/api/settings/github-token", json={"token": "", "persist": True})
+        clr_r = tc.post(
+            "/api/settings/github-token",
+            json={"token": "", "persist": True},
+            headers=same_origin,
+        )
         assert clr_r.status_code == 200
         assert clr_r.json()["github_token_configured"] is False
         assert app.state.worker.cfg.github_token is None

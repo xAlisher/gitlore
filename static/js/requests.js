@@ -1,7 +1,17 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const safeUrl = u => (typeof u === 'string' && u.startsWith('https://')) ? u : null;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safeUrl = u => {
+    if (typeof u !== 'string') return null;
+    const s = u.trim();
+    if (!s || /[\x00-\x1f\x7f\s]/.test(s)) return null;
+    try {
+      const p = new URL(s);
+      return p.protocol === 'https:' ? p.href : null;
+    } catch {
+      return null;
+    }
+  };
 
   let statusInfo = null;
   let pollTimer = null;
@@ -212,7 +222,10 @@
     if (delBtn) {
       if (!confirm('Delete this request and its saved snapshot?')) return;
       delBtn.disabled = true;
-      const r = await fetch(`/api/requests/${encodeURIComponent(delBtn.dataset.delete)}`, { method: 'DELETE' });
+      const r = await fetch(`/api/requests/${encodeURIComponent(delBtn.dataset.delete)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+      });
       if (!r.ok) {
         const d = await r.json().catch(() => ({}));
         showError(d.detail || 'Could not delete request.');
@@ -223,7 +236,11 @@
     const resBtn = e.target.closest('[data-resume]');
     if (resBtn) {
       resBtn.disabled = true;
-      const r = await fetch(`/api/requests/${encodeURIComponent(resBtn.dataset.resume)}/resume`, { method: 'POST' });
+      const r = await fetch(`/api/requests/${encodeURIComponent(resBtn.dataset.resume)}/resume`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
       if (!r.ok) {
         const d = await r.json().catch(() => ({}));
         showError(d.detail || 'Could not resume request.');

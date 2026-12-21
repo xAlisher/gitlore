@@ -8,6 +8,7 @@ import os
 import re
 import socket
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import urlparse
 
 
@@ -15,9 +16,14 @@ class URLValidationError(ValueError):
     """Raised when a repository URL is malformed or forbidden."""
 
 
+class PathContainmentError(ValueError):
+    """Raised when a path escapes its allowed base directory or has invalid segments."""
+
+
 _SCP_RE = re.compile(r"^git@([A-Za-z0-9][A-Za-z0-9._-]*):([A-Za-z0-9._~/-]+?)(?:\.git)?/?$")
 _HOST_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]$|^[A-Za-z0-9]$")
 _SAFE_SEG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f\s]")
 
 
@@ -229,7 +235,7 @@ def validate_https_url(url: str | None) -> str | None:
 
 
 def safe_git_env(parsed: ParsedRepoURL, github_token: str | None = None) -> dict[str, str]:
-    """Build a hardened environment for running git without prompts, hooks, or leaking tokens in argv."""
+    """Build a hardened environment for running git without prompts, hooks, unsafe protocols, or leaking tokens in argv."""
     env = {
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "HOME": os.environ.get("HOME", "/tmp"),
@@ -239,6 +245,8 @@ def safe_git_env(parsed: ParsedRepoURL, github_token: str | None = None) -> dict
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": "/dev/null",
         "GIT_ASKPASS": "/bin/false",
+        # Restrict git strictly to https and ssh so redirects or submodules can never invoke file:// or ext::
+        "GIT_ALLOW_PROTOCOL": "https:ssh",
     }
     # Preserve SSH agent / key env for private SSH repositories
     for key in ("SSH_AUTH_SOCK", "GIT_SSH_COMMAND", "SSH_ASKPASS"):
@@ -253,6 +261,62 @@ def safe_git_env(parsed: ParsedRepoURL, github_token: str | None = None) -> dict
         env["GIT_CONFIG_VALUE_0"] = f"Authorization: Basic {basic}"
 
     return env
+
+
+def allowed_hosts_for(host: str, port: int) -> set[str]:
+    """Return the exact set of allowed HTTP Host header values (host:port and localhost equivalents)."""
+    h = host.strip().lower()
+    names = {h, "127.0.0.1", "localhost", "[::1]"}
+    if h == "::1":
+        names.add("[::1]")
+    allowed: set[str] = set()
+    for name in names:
+        allowed.add(f"{name}:{port}")
+        if port in (80, 443):
+            allowed.add(name)
+    return allowed
+
+
+def is_allowed_origin(origin_or_referer: str | None, allowed_hosts: set[str]) -> bool:
+    """Validate that an Origin or Referer header matches one of the app's own origins."""
+    if not origin_or_referer or not isinstance(origin_or_referer, str):
+        return False
+    val = origin_or_referer.strip()
+    if not val or val.lower() == "null" or _CONTROL_RE.search(val):
+        return False
+    p = urlparse(val)
+    if p.scheme not in ("http", "https") or not p.netloc:
+        return False
+    return p.netloc.lower() in allowed_hosts
+
+
+def validate_request_id(request_id: str) -> str:
+    """Validate a request ID so it can never contain path separators or traversal segments."""
+    if not isinstance(request_id, str) or not _REQUEST_ID_RE.match(request_id) or request_id in (".", ".."):
+        raise PathContainmentError(f"Invalid request id: {request_id!r}.")
+    return request_id
+
+
+def safe_child_path(base_dir: Path, *parts: str) -> Path:
+    """Join parts under base_dir and verify the resolved path stays strictly inside base_dir."""
+    if not parts:
+        raise PathContainmentError("Child path cannot be empty.")
+    base_resolved = base_dir.resolve()
+    for part in parts:
+        if (
+            not isinstance(part, str)
+            or not part
+            or part in (".", "..")
+            or "/" in part
+            or "\\" in part
+            or "\x00" in part
+            or os.path.isabs(part)
+        ):
+            raise PathContainmentError(f"Unsafe path component: {part!r}.")
+    target = base_resolved.joinpath(*parts).resolve()
+    if target == base_resolved or not target.is_relative_to(base_resolved):
+        raise PathContainmentError(f"Path {target} escapes base directory {base_resolved}.")
+    return target
 
 
 def sanitize_error(msg: str, secrets: tuple[str | None, ...] = ()) -> str:

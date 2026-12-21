@@ -8,6 +8,7 @@ import re
 import time
 from datetime import datetime, timezone
 from typing import Any, Callable
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
@@ -79,7 +80,7 @@ class GitHubClient:
             base_url=GITHUB_API,
             headers=headers,
             timeout=timeout,
-            follow_redirects=True,
+            follow_redirects=False,
         )
 
     def close(self) -> None:
@@ -92,9 +93,36 @@ class GitHubClient:
     def __exit__(self, *args: Any) -> None:
         self.close()
 
+    def _request_with_safe_redirects(self, path: str, params: dict[str, Any] | None = None) -> httpx.Response:
+        """Issue GET request allowing redirects ONLY to https://api.github.com so Authorization never leaks."""
+        cur_url: str = path
+        cur_params = params
+        for _ in range(4):
+            resp = self._client.get(cur_url, params=cur_params, follow_redirects=False)
+            if resp.status_code in (301, 302, 303, 307, 308):
+                loc = resp.headers.get("location")
+                if not loc:
+                    raise GitHubError("GitHub API returned a redirect without a Location header.")
+                target = urljoin(str(resp.url), loc)
+                p = urlparse(target)
+                is_safe_gh = (
+                    p.scheme == "https"
+                    and (p.hostname or "").lower() == "api.github.com"
+                    and p.port in (None, 443)
+                )
+                if not is_safe_gh:
+                    raise GitHubError(
+                        f"Refused redirect from GitHub API to untrusted destination ({p.scheme}://{p.hostname or 'unknown'})."
+                    )
+                cur_url = target
+                cur_params = None
+                continue
+            return resp
+        raise GitHubError("GitHub API exceeded maximum redirect hops.")
+
     def _get(self, path: str, params: dict[str, Any] | None = None) -> tuple[Any, httpx.Headers]:
         try:
-            resp = self._client.get(path, params=params)
+            resp = self._request_with_safe_redirects(path, params=params)
         except httpx.HTTPError as exc:
             raise GitHubError(sanitize_error(f"GitHub request failed: {exc}", (self._token,))) from exc
 
@@ -119,7 +147,7 @@ class GitHubClient:
                     wait_sec = max(0, reset_ts - int(time.time()))
                 if wait_sec is not None and wait_sec <= 10:
                     time.sleep(max(1, wait_sec))
-                    resp = self._client.get(path, params=params)
+                    resp = self._request_with_safe_redirects(path, params=params)
                 else:
                     when = (
                         datetime.fromtimestamp(reset_ts, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")

@@ -39,6 +39,8 @@ On first run, `./run.sh` creates `.venv`, installs exact pinned dependencies fro
 
 **Do not expose Gitlore directly to the internet** without placing it behind a reverse proxy that enforces authentication (such as Caddy, nginx, Tailscale, or Cloudflare Access).
 
+**GitHub token storage:** If you save a GitHub token through the web UI with *"Remember across restarts"* checked, the token is stored on disk **in plain text** in the local gitignored `.env` file with owner-only permissions (`chmod 600`). Uncheck *"Remember across restarts"* to keep the token in memory for the current session only, or pass `GITHUB_TOKEN` via your shell environment. The token is never written to SQLite, snapshots, or logs.
+
 ## Configuration
 
 Basic Git runs need no configuration at all. Optional features are configured via environment variables (or a local gitignored `.env` file loaded by `./run.sh`):

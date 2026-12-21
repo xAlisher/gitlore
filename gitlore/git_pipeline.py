@@ -19,7 +19,13 @@ import yaml
 from gitlore import APP_VERSION, SCHEMA_VERSION
 from gitlore.config import Config
 from gitlore.db import utc_now
-from gitlore.security import ParsedRepoURL, safe_git_env, sanitize_error
+from gitlore.security import (
+    ParsedRepoURL,
+    check_host_address,
+    safe_child_path,
+    safe_git_env,
+    sanitize_error,
+)
 
 WINDOW = 6
 
@@ -233,7 +239,14 @@ def _run_git(
 ) -> subprocess.CompletedProcess[str]:
     try:
         proc = subprocess.run(
-            ["git", "-c", "core.hooksPath=/dev/null", *args],
+            [
+                "git",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "http.followRedirects=false",
+                *args,
+            ],
             capture_output=True,
             text=True,
             env=env,
@@ -258,8 +271,11 @@ def ensure_mirror(
     progress_cb: Callable[[str, float], None] | None = None,
 ) -> MirrorResult:
     """Clone as a bare mirror on first use, or fetch updates on later use."""
-    # Sanitize mirror path segments under <data>/repos/<host>/<owner>/<name>.git
-    mirror_path = cfg.repos_dir / parsed.host / parsed.owner / f"{parsed.name}.git"
+    # Re-validate host DNS immediately before network activity to narrow TOCTOU window
+    check_host_address(parsed.host, allow_private=cfg.allow_private_hosts)
+    # Enforce strict containment under <data>/repos/<host>/<owner...>/<name>.git
+    owner_parts = [p for p in parsed.owner.split("/") if p]
+    mirror_path = safe_child_path(cfg.repos_dir, parsed.host, *owner_parts, f"{parsed.name}.git")
     env = safe_git_env(parsed, cfg.github_token)
     secrets = (cfg.github_token,)
     was_cloned = False
